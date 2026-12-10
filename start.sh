@@ -51,7 +51,7 @@ done
 echo "Variables chargées."
 
 echo "Démarrage de la base de données..."
-docker compose -f compose.dev.yaml up -d db
+docker compose -f compose.dev.yaml up -d db kafka
 
 echo "Attente que la base de données soit healthy..."
 attempt=1

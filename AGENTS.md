@@ -96,9 +96,15 @@ Repères complémentaires : API locale S1–S2 → hôte DB `127.0.0.1`, base `c
 - Variables secrètes injectées à l'exécution : `.env` pour Compose, Secret Kubernetes partagé par l'API et le CronJob. L'encodage base64 d'un Secret ne le rend pas sûr : accès au cluster, stockage et droits doivent être protégés.
 - Reproductibilité : démarrage sans édition de code entre Compose et Kubernetes. Les tags des images de base servent au démarrage pédagogique ; figer les **digests** pour la promotion. Locks Python inclus et régénérés ensemble après changement de dépendance.
 
-### Kafka : non documenté dans les sources
+### Kafka : extension explicite (hors contrat socle)
 
-Ni `SPEC_PROJET.md` ni `README.md` (ni le reste du kit examiné) ne mentionne Kafka. L'intégration documentée est **HTTP/JSON + PostgreSQL + worker/CronJob** ; aucun « choix d'intégrer Kafka » ne peut donc être consigné comme contrainte du projet sans rien inventer. Si l'équipe décide d'ajouter Kafka, ce sera une **extension explicite** à documenter dans `documents/architecture.md` (besoin, alternative, limite) et à valider avant de la traiter comme exigence ; elle ne remplace pas le contrat HTTP/PostgreSQL décrit ci-dessus.
+Kafka n'est pas dans `SPEC_PROJET.md` ni `README.md`. L'intégration socle reste **HTTP/JSON + PostgreSQL + worker/CronJob**. Une extension Kafka a été ajoutée en dev local ; elle ne remplace pas le contrat ci-dessus.
+
+- **Composants** : `compose.dev.yaml` (service `kafka`, KRaft mono-nœud, `127.0.0.1:9092`, volume `kafkadata`), `api/app/simulator.py` (producteur), `api/app/stream.py` (consommateur), dépendance `confluent-kafka` dans `api/requirements*.in`.
+- **Flux** : JSON sur topic `campus.measurements` → `stream.py` valide (règles CSV 2–7 via `ingestion.parse_csv`) → transaction SQL avec `INSERT ... ON CONFLICT (dataset_id, room, measured_at) DO NOTHING` → commit offset Kafka **après** commit SQL.
+- **Modèle** : Dataset `Flux capteurs (Kafka)`, dépôt permanent `kafka:<topic>` en `succeeded` avec compteurs cumulés ; ignoré par worker CSV/retry.
+- **Garanties/limites** : at-least-once + idempotence DB ; DB down → seek+retry sans perte ; dev only (PLAINTEXT, mono-nœud, auto-create topic).
+- **Référence détaillée** : `documents/architecture.md`, section « Extension Kafka (hors contrat socle) ».
 
 ## 4. Contrat HTTP
 

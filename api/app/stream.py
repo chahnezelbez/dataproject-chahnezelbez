@@ -113,12 +113,16 @@ def handle(raw: bytes | None, now: datetime | None = None) -> str:
         else:
             # Même contrainte UNIQUE que pour les fichiers : un message reçu deux fois
             # (doublon du capteur ou relecture Kafka) n'est jamais inséré deux fois.
-            inserted = session.execute(
-                insert(Measurement)
-                .values(**row, dataset_id=ingestion.dataset_id, ingestion_id=ingestion.id)
-                .on_conflict_do_nothing(index_elements=["dataset_id", "room", "measured_at"])
-                .returning(Measurement.id)
-            ).first()
+            # no_autoflush : sans cela, SQLAlchemy flusherait rows_total avant la requête
+            # alors que rows_accepted/rows_duplicate est encore à 0, ce qui viole la
+            # contrainte CHECK ck_ingestions_succeeded_totals.
+            with session.no_autoflush:
+                inserted = session.execute(
+                    insert(Measurement)
+                    .values(**row, dataset_id=ingestion.dataset_id, ingestion_id=ingestion.id)
+                    .on_conflict_do_nothing(index_elements=["dataset_id", "room", "measured_at"])
+                    .returning(Measurement.id)
+                ).first()
             if inserted is None:
                 outcome = "duplicate"
                 ingestion.rows_duplicate += 1
