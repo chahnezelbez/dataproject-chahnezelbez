@@ -1,10 +1,10 @@
-# CONTEXTE ÉTUDIANT : TOUTES SÉANCES | exclusions du dépôt étudiant
-# À PRÉPARER / ADAPTER : Vérifier aussi les fichiers déjà suivis : ajouter un motif ne les retire pas de Git.
-# CONTRÔLE ATTENDU : Relire git status et les changements indexés avant chaque commit.
+﻿# CONTEXTE Ã‰TUDIANT : TOUTES SÃ‰ANCES | exclusions du dÃ©pÃ´t Ã©tudiant
+# Ã€ PRÃ‰PARER / ADAPTER : VÃ©rifier aussi les fichiers dÃ©jÃ  suivis : ajouter un motif ne les retire pas de Git.
+# CONTRÃ”LE ATTENDU : Relire git status et les changements indexÃ©s avant chaque commit.
 #
-# Ignorer les secrets et données générées. Un fichier déjà suivi reste suivi :
-# vérifier git status et les changements indexés avant chaque commit.
-# .env.example reste versionné avec des placeholders, jamais des valeurs réelles.
+# Ignorer les secrets et donnÃ©es gÃ©nÃ©rÃ©es. Un fichier dÃ©jÃ  suivi reste suivi :
+# vÃ©rifier git status et les changements indexÃ©s avant chaque commit.
+# .env.example reste versionnÃ© avec des placeholders, jamais des valeurs rÃ©elles.
 .env
 .env.*
 !.env.example
@@ -24,3 +24,5 @@ cloud.env
 proofs/private/
 
 SPEC_PROJET.md
+*:Zone.Identifier
+
