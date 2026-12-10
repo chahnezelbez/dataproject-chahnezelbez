@@ -1,0 +1,8 @@
+== consommateur arrêté
+
+GROUP           TOPIC               PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID     HOST            CLIENT-ID
+campus-stream   campus.measurements 0          418             515             97              -               -               -
+== consommateur relancé
+
+GROUP           TOPIC               PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                  HOST            CLIENT-ID
+campus-stream   campus.measurements 0          538             538             0               rdkafka-0b1454e8-1e54-47f2-8ab8-9e1eae1ab3b9 /172.20.0.5     rdkafka

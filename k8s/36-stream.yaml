@@ -1,0 +1,64 @@
+# CONTEXTE ÉTUDIANT : S4-S6 | image API construite (elle contient app.stream), Kafka et schéma prêts
+# À PRÉPARER / ADAPTER : Conserver 1 réplica (3 au plus : une partition par consommateur).
+# CONTRÔLE ATTENDU : Logs « message ... : accepted », lag du groupe campus-stream revenu à 0.
+#
+apiVersion: apps/v1
+# Deployment et non CronJob : un consommateur Kafka reste connecté en permanence
+# et reçoit les messages dès leur arrivée. Le worker des fichiers, lui, passe chaque minute.
+kind: Deployment
+metadata:
+  name: stream
+  namespace: campusdata
+spec:
+  # Les consommateurs du groupe se partagent les 3 partitions : au-delà de 3, un Pod attend.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stream
+  template:
+    metadata:
+      labels:
+        app: stream
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Mêmes droits que l'API : même image, même UID, aucun privilège.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: stream
+          # Même image que l'API : l'overlay cloud remplace aussi cette référence.
+          # Aucun port : le consommateur ne reçoit aucune requête, il lit kafka:9092.
+          image: campus-api:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "app.stream"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: campus-secrets
+                  key: DATABASE_URL
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: kafka:9092
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

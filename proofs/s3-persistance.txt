@@ -1,0 +1,4 @@
+== AVANT
+{"id":"5fd851a4-426f-4591-b031-df8ff63566cb","measurement_count":63}
+== APRÈS
+{"id":"5fd851a4-426f-4591-b031-df8ff63566cb","measurement_count":63}

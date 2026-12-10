@@ -1,6 +1,6 @@
-# CONTEXTE ÉTUDIANT : S3 | lancer depuis la racine du dépôt étudiant
+﻿# CONTEXTE ÉTUDIANT : S3 | lancer depuis la racine du dépôt étudiant
 # À PRÉPARER / ADAPTER : Recharger .env avec DATABASE_URL vers db ; fournir le module init_db réalisé en S2.
-# CONTRÔLE ATTENDU : Initialiser SQL avant d’attendre API prête, puis tester dépôt, traitement par le worker et persistance.
+# CONTRÔLE ATTENDU : Initialiser SQL avant d'attendre API prête, puis tester dépôt, traitement par le worker et persistance.
 #
 # Pile S3 : quatre services (db, api, worker, web), distincte de campusdata-dev.
 # Lancer les commandes depuis la racine du dépôt étudiant.
@@ -9,7 +9,7 @@ services:
   db:
     image: postgres:17-alpine
     # Ces expressions lisent le shell ou .env ; :? fait échouer une valeur absente.
-    # .env n’est pas automatiquement injecté en entier dans chaque conteneur.
+    # .env n'est pas automatiquement injecté en entier dans chaque conteneur.
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
@@ -22,7 +22,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      # $$ transmet un dollar au shell du conteneur au lieu d’interpoler côté Compose.
+      # $$ transmet un dollar au shell du conteneur au lieu d'interpoler côté Compose.
       # pg_isready vérifie PostgreSQL, pas la présence de vos tables métier.
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -32,7 +32,7 @@ services:
     restart: unless-stopped
   api:
     image: campus-api:local
-    # Reconstruire l’image après changement du code ; image donne son nom local.
+    # Reconstruire l'image après changement du code ; image donne son nom local.
     build:
       context: ./api
       args:
@@ -44,7 +44,7 @@ services:
     expose:
       - "8000"
     # Attente initiale de PostgreSQL sain ; ne remplace pas la gestion des pannes.
-    # Après S2, exécuter init_db avant d’attendre la readiness complète de l’API.
+    # Après S2, exécuter init_db avant d'attendre la readiness complète de l'API.
     depends_on:
       db:
         condition: service_healthy
@@ -81,6 +81,45 @@ services:
       api:
         condition: service_healthy
     restart: unless-stopped
+  # Kafka (KRaft, sans Zookeeper) : broker interne pour le flux de capteurs.
+  # Port 9092 exposé seulement sur le réseau Compose (pas publié sur le poste).
+  kafka:
+    image: bitnamilegacy/kafka:latest
+    environment:
+      KAFKA_CFG_NODE_ID: 0
+      KAFKA_CFG_PROCESS_ROLES: controller,broker
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      # Nom de service résolu par les autres conteneurs sur le réseau Compose.
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 0@kafka:9093
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+    expose:
+      - "9092"
+    volumes:
+      - kafkadata:/bitnami/kafka
+    restart: unless-stopped
+  # Simulateur : produit des mesures JSON sur le topic Kafka (même image que l'API).
+  simulator:
+    image: campus-api:local
+    command: ["python", "-m", "app.simulator", "--bootstrap", "kafka:9092"]
+    depends_on:
+      kafka:
+        condition: service_started
+    restart: unless-stopped
+  # Consommateur stream : lit Kafka, valide et insère en base (idempotent).
+  stream:
+    image: campus-api:local
+    command: ["python", "-m", "app.stream"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?required}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      db:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+    restart: unless-stopped
 # Ne pas utiliser down -v pendant la preuve de persistance : cela supprime pgdata.
 volumes:
   pgdata:
+  kafkadata:
